@@ -14,7 +14,7 @@ void setup() {
   total_bytes = strlen(text);
   bytes_counter = total_bytes;
   Serial.begin(9600);
-  Serial.println("Transmitter ready...");
+  Serial.println("Transmitter readdy...");
 }
 
 void loop() {
