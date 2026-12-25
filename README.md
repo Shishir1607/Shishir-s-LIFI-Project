@@ -1,85 +1,45 @@
-# 📡 Li-Fi Communication System
+# Li-Fi text link with two ESP32 boards
 
-## 🔍 Project Overview
+One ESP32 sends a short text string by switching an LED on and off. A second ESP32 reads a light sensor, rebuilds each character and prints it to the serial monitor.
 
-This project demonstrates a **Light Fidelity (Li-Fi)** communication system using **ESP32 microcontrollers**, where data is transmitted through visible light (LED) and received using a **photodiode**. The received data is processed by another ESP32 and can be streamed wirelessly (e.g., to a Bluetooth speaker).
+## Hardware
 
-Li-Fi offers a **low-cost, energy-efficient, and secure alternative** to traditional Wi-Fi in short-range communication.
+- 2 ESP32 development boards
+- 1 LED with a series resistor (transmitter)
+- 1 photodiode or other light sensor with a bias resistor (receiver)
+- Breadboard and jumper wires
 
----
+| Board | Connection | Pin |
+|---|---|---|
+| Transmitter | LED | GPIO 5 |
+| Receiver | Sensor output (analog) | GPIO 34 |
 
-## ⚡ Features
+The receiver expects the reading to go **up** when light falls on the sensor.
 
-* 🔦 **LED-based transmission** of digital/analog data
-* 📡 **Photodiode-based reception** with real-time decoding
-* 🔗 Wireless streaming using **ESP32 (Bluetooth/Wi-Fi)**
-* 🛠️ Configurable for **text, audio, or sensor data transmission**
-* 🔋 Low power and simple hardware setup
+## Running it
 
----
+1. Install the Arduino IDE and the ESP32 board support. No extra libraries are needed.
+2. Upload `Transmitter/Transmitter.ino` to one board and `Receiver/Receiver.ino` to the other.
+3. Point the LED at the sensor.
+4. Open the receiver's serial monitor at 9600 baud.
 
-## 🧩 Hardware Components
+The transmitter sends `" The Boys"`, waits about a second and sends it again. To send something else, change `text` in `Transmitter.ino`.
 
-* 2 × **ESP32 Development Boards**
-* 1 × **High Brightness LED** (transmitter)
-* 1 × **Photodiode / Solar cell** (receiver)
-* 1 × **Resistor** (10kΩ, for biasing photodiode)
-* 1 × **Capacitor** (for noise filtering, optional)
-* Breadboard + Jumper wires + Power supply
+## Protocol
 
----
+The LED stays on when idle. Each character is sent as:
 
-## 🔌 Circuit Diagram
+| Part | LED | Duration |
+|---|---|---|
+| Start bit | off | 20 ms |
+| 8 data bits, least significant first | on = 1, off = 0 | 20 ms each |
+| Stop bit | on | 20 ms |
 
-*(Insert schematic here – can be drawn in Fritzing / KiCad / hand-drawn and uploaded as an image)*
+There is a further 100 ms gap between characters, so the link carries about 3 characters per second.
 
-* **Transmitter ESP32** → Drives LED (modulates light intensity)
-* **Receiver ESP32** → Reads photodiode voltage → Decodes data
+## Calibration and limitations
 
----
-
-## 🖥️ Software Setup
-
-1. **Install Arduino IDE** (or PlatformIO)
-2. Add **ESP32 board support** (via Board Manager URL)
-3. Install required libraries:
-
-   * `WiFi.h`
-   * `BluetoothSerial.h` (if using Bluetooth streaming)
-4. Flash transmitter code on one ESP32, receiver code on the other
-
----
-
-## 🚀 How It Works
-
-1. **Encoding:** Transmitter ESP32 modulates LED intensity according to the digital signal.
-2. **Propagation:** Light beam carries data across a short distance.
-3. **Reception:** Photodiode converts light back into an electrical signal.
-4. **Decoding:** Receiver ESP32 processes the signal and outputs data (e.g., plays audio via Bluetooth).
-
----
-
-## 📂 Project Structure
-
-```
-LiFi-ESP32/
-│── Transmitter/
-│   └── transmitter.ino
-│── Receiver/
-│   └── receiver.ino
-│── docs/
-│   └── circuit.png
-│── README.md
-```
-
-
-## 🔮 Future Improvements
-
-* Support for **higher bandwidth data transfer**
-* Adding **encryption for secure communication**
-* Integration with **IoT devices**
-* Optimized modulation techniques (e.g., OFDM, PWM)
-
----
-
-
+- `THRESHOLD` in `Receiver.ino` (default 2500, on a 0 to 4095 scale) depends on your sensor and room light. Adjust it if you see nothing or random characters.
+- `SAMPLING_TIME` must be the same in both sketches.
+- The receiver waits one bit time after seeing the start bit, so it samples close to the edges of the data bits rather than their middle. Waiting one and a half bit times would likely be more reliable.
+- There is no error checking. A missing light signal reads as a start bit, so the receiver prints junk when the LED is out of view.
