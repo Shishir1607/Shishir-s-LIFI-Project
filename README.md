@@ -2,6 +2,10 @@
 
 Type a message on one computer and it crosses to another board as flashes of light, with no radio and no wires between them. One ESP32 turns the text into Morse code and blinks an LED. A second ESP32 watches a light sensor, times each flash, decodes the Morse and shows the text on a small OLED screen.
 
+![Browser demo of one ESP32 flashing Morse code at another](images/demo.webp)
+
+*Browser demo, using the same timing as this code.* **[Try it](https://shishir1607.github.io/#projects/lifi)**
+
 ## How it works
 
 1. You type a message into the serial monitor of the transmitter.
