@@ -1,45 +1,52 @@
-# Li-Fi text link with two ESP32 boards
+# Li-Fi text link: Morse code over light
 
-One ESP32 sends a short text string by switching an LED on and off. A second ESP32 reads a light sensor, rebuilds each character and prints it to the serial monitor.
+Type a message on one computer and it crosses to another board as flashes of light, with no radio and no wires between them. One ESP32 turns the text into Morse code and blinks an LED. A second ESP32 watches a light sensor, times each flash, decodes the Morse and shows the text on a small OLED screen.
+
+## How it works
+
+1. You type a message into the serial monitor of the transmitter.
+2. The text is converted to Morse code by a lookup function, `charToMorse()`, covering A to Z and 0 to 9.
+3. The LED flashes the code. A short flash is a dot, a long one is a dash.
+4. The receiver compares the sensor reading with a threshold and measures how long the light stays on or off.
+5. `decodeMorse()` turns the dots and dashes back into text for the OLED and the serial monitor.
+
+## Timing
+
+| Part | Transmitter | How the receiver reads it |
+|---|---|---|
+| Dot | on for 200 ms | on for less than 400 ms |
+| Dash | on for 600 ms | on for 400 ms or more |
+| Gap inside a letter | off for 200 ms | ignored |
+| Gap between letters | off for 800 ms in total | off for 500 ms or more |
+| Gap between words | off for 2000 ms in total | off for 1000 ms or more |
+| End of message | off | off for more than 2500 ms |
 
 ## Hardware
 
 - 2 ESP32 development boards
-- 1 LED with a series resistor (transmitter)
-- 1 photodiode or other light sensor with a bias resistor (receiver)
-- Breadboard and jumper wires
+- 1 LED with a series resistor
+- 1 light-dependent resistor (LDR) with a fixed resistor, as a voltage divider
+- 1 SSD1306 OLED, 128 x 64, I2C address `0x3C`
 
-| Board | Connection | Pin |
+| Board | Part | Pin |
 |---|---|---|
-| Transmitter | LED | GPIO 5 |
-| Receiver | Sensor output (analog) | GPIO 34 |
+| Transmitter | LED | GPIO 12 |
+| Receiver | LDR divider output | GPIO 2 |
+| Receiver | OLED SDA | GPIO 21 |
+| Receiver | OLED SCL | GPIO 22 |
 
-The receiver expects the reading to go **up** when light falls on the sensor.
+The sensor reading must go **up** when light falls on the LDR.
 
 ## Running it
 
-1. Install the Arduino IDE and the ESP32 board support. No extra libraries are needed.
+1. In the Arduino IDE, install ESP32 board support and the `Adafruit GFX` and `Adafruit SSD1306` libraries.
 2. Upload `Transmitter/Transmitter.ino` to one board and `Receiver/Receiver.ino` to the other.
-3. Point the LED at the sensor.
-4. Open the receiver's serial monitor at 9600 baud.
+3. Point the LED at the LDR.
+4. Open the transmitter's serial monitor at 115200 baud, with the line ending set to **New Line**.
+5. Type a message such as `hello world` and press Enter. It appears on the receiver's OLED about 2.5 seconds after the last flash.
 
-The transmitter sends `" The Boys"`, waits about a second and sends it again. To send something else, change `text` in `Transmitter.ino`.
+## Limitations
 
-## Protocol
-
-The LED stays on when idle. Each character is sent as:
-
-| Part | LED | Duration |
-|---|---|---|
-| Start bit | off | 20 ms |
-| 8 data bits, least significant first | on = 1, off = 0 | 20 ms each |
-| Stop bit | on | 20 ms |
-
-There is a further 100 ms gap between characters, so the link carries about 3 characters per second.
-
-## Calibration and limitations
-
-- `THRESHOLD` in `Receiver.ino` (default 2500, on a 0 to 4095 scale) depends on your sensor and room light. Adjust it if you see nothing or random characters.
-- `SAMPLING_TIME` must be the same in both sketches.
-- The receiver waits one bit time after seeing the start bit, so it samples close to the edges of the data bits rather than their middle. Waiting one and a half bit times would likely be more reliable.
-- There is no error checking. A missing light signal reads as a start bit, so the receiver prints junk when the LED is out of view.
+- `threshold` in `Receiver.ino` (350) depends on the sensor and the room light, so it may need adjusting.
+- Only letters, numbers and spaces are sent. Other characters are skipped.
+- There is no error checking. A blocked or stray flash changes the decoded letter.
